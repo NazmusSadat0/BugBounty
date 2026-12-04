@@ -6,7 +6,14 @@ import Dashboard from "./pages/Dashboard";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
 import { CODE_SAMPLES } from "./data/samples";
-import { loadHistory, saveHistory, loadPrefs, savePrefs, fetchServerHealth, requestCodeReview } from "./services/api";
+import {
+  loadHistory,
+  saveHistory,
+  loadPrefs,
+  savePrefs,
+  fetchServerHealth,
+  requestCodeReview,
+} from "./services/api";
 
 export default function App() {
   const [activePage, setActivePage] = useState("review");
@@ -113,7 +120,8 @@ export default function App() {
     settings: "Settings",
   };
 
-  const aiReady = prefs.enableAI && prefs.consent && (Boolean(sessionApiKey) || serverKeyConfigured);
+  const hasKey = Boolean(sessionApiKey) || serverKeyConfigured;
+  const aiReady = prefs.enableAI && prefs.consent && hasKey;
 
   return (
     <div className="min-h-screen bg-bg text-zinc-100 flex">
@@ -128,7 +136,10 @@ export default function App() {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-14 px-4 border-b border-border bg-surface/80 backdrop-blur flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button onClick={() => setMobileOpen(true)} className="lg:hidden text-zinc-400 hover:text-white">
+            <button
+              onClick={() => setMobileOpen(true)}
+              className="lg:hidden text-zinc-400 hover:text-white"
+            >
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-xs text-zinc-500 hidden sm:block">Workspace /</div>
@@ -165,13 +176,25 @@ export default function App() {
               onRunReview={handleRunReview}
               onUpdateFindingStatus={handleUpdateFindingStatus}
               onNotify={notify}
+              prefs={prefs}
+              onUpdatePrefs={setPrefs}
+              hasKey={hasKey}
+              onOpenSettings={() => setActivePage("settings")}
             />
           )}
           {activePage === "dashboard" && (
-            <Dashboard history={history} onOpenReview={handleOpenReview} onStartNew={handleNewReview} />
+            <Dashboard
+              history={history}
+              onOpenReview={handleOpenReview}
+              onStartNew={handleNewReview}
+            />
           )}
           {activePage === "history" && (
-            <History history={history} onOpenReview={handleOpenReview} onDeleteReview={handleDeleteReview} />
+            <History
+              history={history}
+              onOpenReview={handleOpenReview}
+              onDeleteReview={handleDeleteReview}
+            />
           )}
           {activePage === "settings" && (
             <Settings

@@ -1,6 +1,16 @@
 import React, { useRef, useEffect } from "react";
 import Editor from "@monaco-editor/react";
-import { Play, Copy, Trash2, Loader2, SearchCode, AlertTriangle, CheckCircle } from "lucide-react";
+import {
+  Play,
+  Copy,
+  Trash2,
+  Loader2,
+  SearchCode,
+  AlertTriangle,
+  CheckCircle,
+  Sparkles,
+  RotateCw,
+} from "lucide-react";
 import { LANGUAGES, CODE_SAMPLES } from "../data/samples";
 import FindingCard from "./FindingCard";
 
@@ -14,6 +24,10 @@ export default function CodeWorkspace({
   onRunReview,
   onUpdateFindingStatus,
   onNotify,
+  prefs,
+  onUpdatePrefs,
+  hasKey,
+  onOpenSettings,
 }) {
   const editorRef = useRef(null);
   const decorationsRef = useRef([]);
@@ -36,7 +50,12 @@ export default function CodeWorkspace({
     editor.setPosition({ lineNumber, column: 1 });
     decorationsRef.current = editor.deltaDecorations(decorationsRef.current, [
       {
-        range: { startLineNumber: lineNumber, startColumn: 1, endLineNumber: lineNumber, endColumn: 1 },
+        range: {
+          startLineNumber: lineNumber,
+          startColumn: 1,
+          endLineNumber: lineNumber,
+          endColumn: 1,
+        },
         options: { isWholeLine: true, className: "highlighted-editor-line" },
       },
     ]);
@@ -48,6 +67,15 @@ export default function CodeWorkspace({
     setLanguage(sample.language);
     setCode(sample.code);
     onNotify(`Loaded sample: ${sample.name}`);
+  };
+
+  const handleToggleAI = () => {
+    if (!hasKey && !prefs.enableAI) {
+      onNotify("Add an OpenRouter API key in Settings first");
+      onOpenSettings();
+      return;
+    }
+    onUpdatePrefs({ ...prefs, enableAI: !prefs.enableAI });
   };
 
   const copyText = (text, msg = "Copied to clipboard") => {
@@ -62,11 +90,11 @@ export default function CodeWorkspace({
     warning: findings.filter((f) => f.severity === "warning").length,
     info: findings.filter((f) => f.severity === "info").length,
     resolved: findings.filter((f) => f.status === "resolved").length,
-    dismissed: findings.filter((f) => f.status === "dismissed").length,
     open: findings.filter((f) => f.status === "open").length,
   };
 
   const lineCount = code ? code.split("\n").length : 0;
+  const needsConsent = prefs.enableAI && !prefs.consent;
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 h-[calc(100vh-5.5rem)]">
@@ -80,7 +108,9 @@ export default function CodeWorkspace({
               className="bg-bg border border-border text-xs text-zinc-200 rounded px-2.5 py-1.5 focus:outline-none focus:border-accent"
             >
               {LANGUAGES.map((l) => (
-                <option key={l.id} value={l.id}>{l.label}</option>
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
               ))}
             </select>
 
@@ -89,14 +119,31 @@ export default function CodeWorkspace({
               onChange={handleSampleChange}
               className="bg-bg border border-border text-xs text-zinc-300 rounded px-2.5 py-1.5 focus:outline-none focus:border-accent"
             >
-              <option value="" disabled>Load Sample...</option>
+              <option value="" disabled>
+                Load Sample...
+              </option>
               {CODE_SAMPLES.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
               ))}
             </select>
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              onClick={handleToggleAI}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-medium transition ${
+                prefs.enableAI
+                  ? "bg-accent/15 border-accent/40 text-accent"
+                  : "bg-bg border-border text-zinc-400 hover:text-zinc-200"
+              }`}
+              title="Toggle OpenRouter AI Review"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {prefs.enableAI ? "AI: ON" : "AI: OFF"}
+            </button>
+
             <button
               onClick={() => copyText(code, "Code copied")}
               disabled={!code}
@@ -118,11 +165,33 @@ export default function CodeWorkspace({
               disabled={isReviewing || !code.trim()}
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-accent text-zinc-950 font-semibold text-xs hover:bg-lime-300 disabled:opacity-50 transition"
             >
-              {isReviewing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+              {isReviewing ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Play className="w-3.5 h-3.5" />
+              )}
               {isReviewing ? "Analyzing..." : "Review Code"}
             </button>
           </div>
         </div>
+
+        {/* Inline 1-Click Consent Bar when AI is enabled */}
+        {needsConsent && (
+          <div className="px-3 py-2 bg-amber-500/10 border-b border-amber-500/25 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
+            <span>
+              AI Review sends your code to OpenRouter for analysis. Confirm consent to enable.
+            </span>
+            <button
+              onClick={() => {
+                onUpdatePrefs({ ...prefs, consent: true });
+                onNotify("AI Review consent granted");
+              }}
+              className="px-2.5 py-1 rounded bg-amber-400 text-zinc-950 font-semibold hover:bg-amber-300"
+            >
+              I Consent
+            </button>
+          </div>
+        )}
 
         <div className="flex-1 min-h-0">
           <Editor
@@ -146,7 +215,9 @@ export default function CodeWorkspace({
         </div>
 
         <div className="px-3 py-1.5 border-t border-border bg-bg/60 text-[11px] text-zinc-500 flex items-center justify-between font-mono">
-          <span>{lineCount} lines · {code.length} chars</span>
+          <span>
+            {lineCount} lines · {code.length} chars
+          </span>
           <span>Shortcut: Ctrl + Enter</span>
         </div>
       </div>
@@ -157,7 +228,9 @@ export default function CodeWorkspace({
           <div>
             <h3 className="text-sm font-semibold text-white">Review Findings</h3>
             <p className="text-[11px] text-zinc-400">
-              {currentReview ? `${currentReview.engine} · ${counts.open} open, ${counts.resolved} resolved` : "Click a finding to jump to its line"}
+              {currentReview
+                ? `${currentReview.engine} · ${counts.open} open, ${counts.resolved} resolved`
+                : "Click a finding to jump to its line"}
             </p>
           </div>
           {currentReview && (
@@ -186,7 +259,6 @@ export default function CodeWorkspace({
             </div>
           ) : (
             <>
-              {/* Severity Counters */}
               <div className="grid grid-cols-4 gap-2 text-center">
                 <div className="p-2 rounded bg-red-500/10 border border-red-500/20">
                   <div className="text-sm font-bold text-red-400">{counts.critical}</div>
@@ -207,9 +279,18 @@ export default function CodeWorkspace({
               </div>
 
               {currentReview.aiError && (
-                <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{currentReview.aiError}</span>
+                <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{currentReview.aiError}</span>
+                  </div>
+                  <button
+                    onClick={onRunReview}
+                    disabled={isReviewing}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-medium shrink-0"
+                  >
+                    <RotateCw className="w-3 h-3" /> Retry
+                  </button>
                 </div>
               )}
 
@@ -221,7 +302,11 @@ export default function CodeWorkspace({
                 <div className="p-6 text-center rounded-lg border border-border bg-panel/40">
                   <CheckCircle className="w-8 h-8 text-accent mx-auto mb-2" />
                   <p className="text-sm font-medium text-white">No issues detected</p>
-                  <p className="text-xs text-zinc-400 mt-1">Enable OpenRouter AI in Settings for deeper semantic review.</p>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    {prefs.enableAI
+                      ? "Static and AI checks found no obvious issues."
+                      : "Turn on AI: ON above for deeper semantic bug detection."}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-2.5">

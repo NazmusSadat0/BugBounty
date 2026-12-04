@@ -14,7 +14,17 @@ function walkAST(node, visitor, parent = null) {
   }
 }
 
-function makeFinding({ severity, line, title, explanation, whyItMatters, suggestion, debuggingQuestion, codePatch = null, category = "Static Analysis" }) {
+function makeFinding({
+  severity,
+  line,
+  title,
+  explanation,
+  whyItMatters,
+  suggestion,
+  debuggingQuestion,
+  codePatch = null,
+  category = "Static Analysis",
+}) {
   return {
     id: `static-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     source: "static",
@@ -93,7 +103,9 @@ function analyzeJavaScript(code) {
       const isDeclId = parent?.type === "VariableDeclarator" && parent.id === node;
       const isPropKey = parent?.type === "MemberExpression" && parent.property === node && !parent.computed;
       const isObjKey = parent?.type === "Property" && parent.key === node && !parent.computed;
-      const isFnName = (parent?.type === "FunctionDeclaration" || parent?.type === "FunctionExpression") && parent.id === node;
+      const isFnName =
+        (parent?.type === "FunctionDeclaration" || parent?.type === "FunctionExpression") &&
+        parent.id === node;
 
       if (!isDeclId && !isPropKey && !isObjKey && !isFnName && declaredVars.has(node.name)) {
         declaredVars.get(node.name).used = true;
@@ -194,7 +206,8 @@ function analyzeJavaScript(code) {
           line: node.test.loc?.start.line,
           title: "Suspicious assignment inside condition",
           explanation: "An assignment ('=') is used inside a conditional test instead of a comparison.",
-          whyItMatters: "This overwrites the variable and evaluates the assigned value as truthy/falsy, which is almost always a typo for '==='.",
+          whyItMatters:
+            "This overwrites the variable and evaluates the assigned value as truthy/falsy, which is almost always a typo for '==='.",
           suggestion: "Replace '=' with '===' if you intended to compare values.",
           debuggingQuestion: "Did you mean to compare these values instead of assigning?",
           codePatch: "if (a === b) { ... }",
@@ -259,6 +272,89 @@ function analyzeJavaScript(code) {
       );
     }
   }
+
+  return findings;
+}
+
+function analyzeTypeScriptFallback(code) {
+  const findings = [];
+  const lines = code.split("\n");
+
+  lines.forEach((lineText, idx) => {
+    const lineNum = idx + 1;
+    const trimmed = lineText.trim();
+
+    if (/:\s*any\b/.test(trimmed)) {
+      findings.push(
+        makeFinding({
+          severity: "warning",
+          line: lineNum,
+          title: "Explicit 'any' type weakens type safety",
+          explanation: "Using 'any' disables TypeScript's type checking for this value.",
+          whyItMatters: "Runtime type errors can slip through undetected.",
+          suggestion: "Use a specific type, interface, or 'unknown' instead of 'any'.",
+          debuggingQuestion: "What exact shape or type do you expect this value to have?",
+          category: "Type Safety",
+        })
+      );
+    }
+    if (/\bvar\s+\w+/.test(trimmed)) {
+      findings.push(
+        makeFinding({
+          severity: "warning",
+          line: lineNum,
+          title: "Legacy 'var' declaration detected",
+          explanation: "'var' is function-scoped and hoisted.",
+          whyItMatters: "Can cause accidental scoping bugs.",
+          suggestion: "Use 'const' or 'let' instead.",
+          debuggingQuestion: "Can this variable be declared with 'const'?",
+          category: "Best Practices",
+        })
+      );
+    }
+    if (/[^=!]==[^=]|[^!]!=[^=]/.test(trimmed)) {
+      findings.push(
+        makeFinding({
+          severity: "warning",
+          line: lineNum,
+          title: "Loose equality operator used",
+          explanation: "Loose '==' or '!=' performs implicit type coercion.",
+          whyItMatters: "May produce unexpected truthy/falsy matches.",
+          suggestion: "Use strict '===' or '!=='.",
+          debuggingQuestion: "Are both sides guaranteed to be the same type?",
+          category: "Type Safety",
+        })
+      );
+    }
+    if (/\bconsole\.log\s*\(/.test(trimmed)) {
+      findings.push(
+        makeFinding({
+          severity: "info",
+          line: lineNum,
+          title: "Debug 'console.log' statement found",
+          explanation: "Leftover debug logging statement.",
+          whyItMatters: "Clutters output and can leak data.",
+          suggestion: "Remove before production.",
+          debuggingQuestion: "Is this debug log still needed?",
+          category: "Code Hygiene",
+        })
+      );
+    }
+    if (/\bdebugger\b/.test(trimmed)) {
+      findings.push(
+        makeFinding({
+          severity: "error",
+          line: lineNum,
+          title: "'debugger' statement left in code",
+          explanation: "Pauses execution when DevTools is open.",
+          whyItMatters: "Interrupts normal app execution.",
+          suggestion: "Remove the 'debugger' statement.",
+          debuggingQuestion: "Was this left from local debugging?",
+          category: "Code Hygiene",
+        })
+      );
+    }
+  });
 
   return findings;
 }
@@ -359,7 +455,7 @@ function analyzeOtherLanguages(code, language) {
             title: "String comparison using '=='",
             explanation: "In Java, '==' compares object references, not string contents.",
             whyItMatters: "Two identical strings created separately may evaluate to false with '=='.",
-            suggestion: "Use '.equals()' (e.g., \"admin\".equals(role)).",
+            suggestion: 'Use \'.equals()\' (e.g., "admin".equals(role)).',
             debuggingQuestion: "Could this string come from user input or a new String instance?",
             codePatch: 'if ("expected".equals(value)) { ... }',
             category: "Logic Bug",
@@ -391,10 +487,16 @@ function analyzeOtherLanguages(code, language) {
 
 export function runStaticAnalysis(code, language) {
   const lang = (language || "javascript").toLowerCase();
-  if (lang === "javascript" || lang === "typescript") {
+  if (lang === "javascript") {
     return {
       engine: "AST Static Analyzer (Acorn)",
       findings: analyzeJavaScript(code),
+    };
+  }
+  if (lang === "typescript") {
+    return {
+      engine: "Targeted Rule Scanner (TypeScript)",
+      findings: analyzeTypeScriptFallback(code),
     };
   }
   return {
