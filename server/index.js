@@ -16,7 +16,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     status: "ok",
     serverKeyConfigured: Boolean(process.env.OPENROUTER_API_KEY),
-    defaultModel: process.env.OPENROUTER_DEFAULT_MODEL || "meta-llama/llama-3.3-70b-instruct:free",
+    defaultModel: process.env.OPENROUTER_DEFAULT_MODEL || "openrouter/free",
   });
 });
 

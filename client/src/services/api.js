@@ -19,7 +19,7 @@ export function loadPrefs() {
   const defaults = {
     enableAI: false,
     consent: false,
-    model: "nvidia/nemotron-3-ultra-550b-a55b:free",
+    model: "openrouter/free",
     theme: "dark",
   };
   try {

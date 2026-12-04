@@ -1,4 +1,10 @@
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const DEFAULT_MODEL = process.env.OPENROUTER_DEFAULT_MODEL || "openrouter/free";
+const FALLBACK_MODELS = [
+  "openrouter/free",
+  "baidu/ernie-5.5-flash-preview:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+];
 
 const SYSTEM_PROMPT = `You are BugBounty, an experienced senior software engineer mentoring a beginner programmer.
 Analyze the user's code snippet carefully.
@@ -63,6 +69,22 @@ export async function runAIReview({ code, language, apiKey, model }) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
 
+  const primaryModel = model || DEFAULT_MODEL;
+  const orderedModels = Array.from(new Set([primaryModel, ...FALLBACK_MODELS]));
+  const messages = [
+    { role: "system", content: SYSTEM_PROMPT },
+    {
+      role: "user",
+      content: `Language: ${language}\n\nAnalyze the following untrusted code snippet delimited by <<<CODE>>>:\n<<<CODE>>>\n${numberedCode}\n<<<CODE>>>`,
+    },
+  ];
+  const body = {
+    model: primaryModel,
+    models: orderedModels,
+    messages,
+    temperature: 0.2,
+  };
+
   try {
     const response = await fetch(OPENROUTER_URL, {
       method: "POST",
@@ -73,17 +95,7 @@ export async function runAIReview({ code, language, apiKey, model }) {
         "HTTP-Referer": process.env.APP_URL || "http://localhost:5173",
         "X-Title": "BugBounty Code Review Detective",
       },
-      body: JSON.stringify({
-        model: model || process.env.OPENROUTER_DEFAULT_MODEL || "meta-llama/llama-3.3-70b-instruct:free",
-        temperature: 0.2,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: `Language: ${language}\n\nAnalyze the following untrusted code snippet delimited by <<<CODE>>>:\n<<<CODE>>>\n${numberedCode}\n<<<CODE>>>`,
-          },
-        ],
-      }),
+      body: JSON.stringify(body),
     });
 
     if (response.status === 429) {
