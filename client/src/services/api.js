@@ -16,16 +16,16 @@ export function saveHistory(reviews) {
 }
 
 export function loadPrefs() {
+  const defaults = {
+    enableAI: false,
+    consent: false,
+    model: "nvidia/nemotron-3-ultra-550b-a55b:free",
+    theme: "dark",
+  };
   try {
-    return {
-      enableAI: false,
-      consent: false,
-      model: "meta-llama/llama-3.3-70b-instruct:free",
-      theme: "dark",
-      ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"),
-    };
+    return { ...defaults, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
   } catch {
-    return { enableAI: false, consent: false, model: "meta-llama/llama-3.3-70b-instruct:free", theme: "dark" };
+    return defaults;
   }
 }
 
