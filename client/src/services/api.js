@@ -1,3 +1,10 @@
+const API_BASE = import.meta.env.VITE_API_URL || "";
+
+// Update the 3 fetch calls to:
+// fetch(`${API_BASE}/api/health`)
+// fetch(`${API_BASE}/api/review`, ...)
+// fetch(`${API_BASE}/api/test-connection`, ...)
+
 const HISTORY_KEY = "bugbounty_reviews_v1";
 const PREFS_KEY = "bugbounty_prefs_v1";
 
